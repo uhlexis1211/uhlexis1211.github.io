@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="dark">
+let currentVal   = '0';
+let previousVal  = '';
+let operator     = null;
+let waitingNext  = false;
+let memory       = 0;
+let justEvaled   = false;
+
+const display      = document.getElementById('display');
+const expression   = document.getElementById('expression');
+const memIndicator = document.getElementById('memIndicator');
+const sciPanel     = document.getElementById('sciPanel');
+const sciToggle    = document.getElementById('sciToggle');
+const themeToggle  = document.getElementById('themeToggle');
+
+function updateDisplay(val) {
+  const str = String(val);
+  display.textContent = str;
+  display.classList.remove('small', 'xsmall', 'error');
+  if (str.length > 14) display.classList.add('xsmall');
+  else if (str.length > 9) display.classList.add('small');
+}
+
+function showError(msg = 'Error') {
+  display.textContent = msg;
+  display.classList.add('error');
+  currentVal  = '0';
+  previousVal = '';
+  operator    = null;
+  waitingNext = false;
+  justEvaled  = false;
+  expression.textContent = '';
+}
+
+function updateMemIndicator() {
+  memIndicator.classList.toggle('visible', memory !== 0);
+}
+
+function inputDigit(digit) {
+  if (justEvaled && digit !== '.') { currentVal = ''; justEvaled = false; }
+  if (waitingNext) { currentVal = ''; waitingNext = false; }
+  if (digit === '.') {
+    if (currentVal.includes('.')) return;
+    if (currentVal === '' || currentVal === '0') { currentVal = '0'; }
+  }
+  if (currentVal === '0' && digit !== '.') currentVal = digit;
+  else currentVal += digit;
+  updateDisplay(currentVal);
+}
+
+function setOperator(op) {
+  if (operator && !waitingNext) evaluate();
+  previousVal  = currentVal;
+  operator     = op;
+  waitingNext  = true;
+  justEvaled   = false;
+  const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  expression.textContent = `${previousVal} ${opSymbols[op]}`;
+}
+
+function evaluate() {
+  if (!operator || (waitingNext && !justEvaled)) return;
+  const a = parseFloat(previousVal);
+  const b = parseFloat(currentVal);
+  if (isNaN(a) || isNaN(b)) return;
+  const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  expression.textContent = `${previousVal} ${opSymbols[operator]} ${currentVal} =`;
+  let result;
+  switch (operator) {
+    case '+': result = a + b; break;
+    case '-': result = a - b; break;
+    case '*': result = a * b; break;
+    case '/':
+      if (b === 0) { showError('Div by 0'); return; }
+      result = a / b; break;
+  }
+  result = parseFloat(result.toPrecision(12));
+  currentVal  = String(result);
+  operator    = null;
+  waitingNext = false;
+  justEvaled  = true;
+  updateDisplay(currentVal);
+}
+
+function clearAll() {
+  currentVal  = '0';
+  previousVal = '';
+  operator    = null;
+  waitingNext = false;
+  justEvaled  = false;
+  expression.textContent = '';
+  updateDisplay('0');
+  display.classList.remove('error');
+}
+
+function toggleSign() {
+  if (currentVal === '0') return;
+  currentVal = String(parseFloat(currentVal) * -1);
+  updateDisplay(currentVal);
+}
+
+function percent() {
+  if (operator && previousVal !== '') {
+    currentVal = String(parseFloat(previousVal) * parseFloat(currentVal) / 100);
+  } else {
+    currentVal = String(parseFloat(currentVal) / 100);
+  }
+  updateDisplay(currentVal);
+}
+
+function memClear()  { memory = 0; updateMemIndicator(); }
+function memRecall() { currentVal = String(memory); updateDisplay(currentVal); waitingNext = false; }
+function memAdd()    { memory += parseFloat(currentVal); updateMemIndicator(); }
+function memSub()    { memory -= parseFloat(currentVal); updateMemIndicator(); }
+
+function applyScientific(fn) {
+  const val = parseFloat(currentVal);
+  let result;
+  switch (fn) {
+    case 'sin':  result = Math.sin(val * Math.PI / 180); break;
+    case 'cos':  result = Math.cos(val * Math.PI / 180); break;
+    case 'tan':
+      if (val % 180 === 90) { showError('Undefined'); return; }
+      result = Math.tan(val * Math.PI / 180); break;
+    case 'log':
+      if (val <= 0) { showError('Domain Err'); return; }
+      result = Math.log10(val); break;
+    case 'ln':
+      if (val <= 0) { showError('Domain Err'); return; }
+      result = Math.log(val); break;
+    case 'sqrt':
+      if (val < 0) { showError('Domain Err'); return; }
+      result = Math.sqrt(val); break;
+    case 'pow2': result = val * val; break;
+    case 'pi':   currentVal = String(Math.PI); updateDisplay(currentVal); return;
+  }
+  result = parseFloat(result.toPrecision(10));
+  expression.textContent = `${fn}(${currentVal}) =`;
+  currentVal = String(result);
+  updateDisplay(currentVal);
+  justEvaled = true;
+}
+
+document.getElementById('calculator').addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn');
+  if (!btn) return;
+  const val    = btn.dataset.val;
+  const action = btn.dataset.action;
+  if (val !== undefined) { inputDigit(val); return; }
+  switch (action) {
+    case '+': case '-': case '*': case '/': setOperator(action); break;
+    case '=':      evaluate(); break;
+    case 'clear':  clearAll(); break;
+    case 'sign':   toggleSign(); break;
+    case 'percent': percent(); break;
+    case 'mc':     memClear(); break;
+    case 'mr':     memRecall(); break;
+    case 'mplus':  memAdd(); break;
+    case 'mminus': memSub(); break;
+    default:       applyScientific(action); break;
+  }
+});
+
+sciToggle.addEventListener('click', () => {
+  sciPanel.classList.toggle('visible');
+  sciToggle.classList.toggle('active');
+});
+
+themeToggle.addEventListener('click', () => {
+  const body = document.body;
+  if (body.classList.contains('dark')) {
+    body.classList.replace('dark', 'light');
+    themeToggle.textContent = '🌙';
+  } else {
+    body.classList.replace('light', 'dark');
+    themeToggle.textContent = '☀️';
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  const key = e.key;
+  if (key >= '0' && key <= '9') { inputDigit(key); return; }
+  if (key === '.')  { inputDigit('.'); return; }
+  if (key === '+')  { setOperator('+'); return; }
+  if (key === '-')  { setOperator('-'); return; }
+  if (key === '*')  { setOperator('*'); return; }
+  if (key === '/')  { e.preventDefault(); setOperator('/'); return; }
+  if (key === 'Enter' || key === '=') { evaluate(); return; }
+  if (key === 'Escape') { clearAll(); return; }
+  if (key === 'Backspace') {
+    if (currentVal.length > 1) {
+      currentVal = currentVal.slice(0, -1);
+      updateDisplay(currentVal);
+    } else {
+      currentVal = '0';
+      updateDisplay('0');
+    }
+  }
+});
+
+  <div class="wrapper">
+    <div class="calculator" id="calculator">
+
+      <!-- Header Bar -->
+      <div class="calc-header">
+        <span class="calc-title">CALC</span>
+        <div class="header-controls">
+          <button class="mode-btn" id="sciToggle" title="Toggle Scientific Mode">SCI</button>
+          <button class="theme-btn" id="themeToggle" title="Toggle Theme">☀️</button>
+        </div>
+      </div>
+
+      <!-- Display -->
+      <div class="display-area">
+        <div class="mem-indicator" id="memIndicator">M</div>
+        <div class="expression" id="expression"></div>
+        <div class="display" id="display">0</div>
+      </div>
+
+      <!-- Scientific Panel -->
+      <div class="sci-panel" id="sciPanel">
+        <button class="btn sci" data-action="sin">sin</button>
+        <button class="btn sci" data-action="cos">cos</button>
+        <button class="btn sci" data-action="tan">tan</button>
+        <button class="btn sci" data-action="log">log</button>
+        <button class="btn sci" data-action="ln">ln</button>
+        <button class="btn sci" data-action="sqrt">√</button>
+        <button class="btn sci" data-action="pow2">x²</button>
+        <button class="btn sci" data-action="pi">π</button>
+      </div>
+
+      <!-- Main Buttons -->
+      <div class="btn-grid">
+        <!-- Row 1 -->
+        <button class="btn mem" data-action="mc">MC</button>
+        <button class="btn mem" data-action="mr">MR</button>
+        <button class="btn mem" data-action="mplus">M+</button>
+        <button class="btn mem" data-action="mminus">M−</button>
+
+        <!-- Row 2 -->
+        <button class="btn utility" data-action="clear">AC</button>
+        <button class="btn utility" data-action="sign">+/−</button>
+        <button class="btn utility" data-action="percent">%</button>
+        <button class="btn operator" data-action="/">÷</button>
+
+        <!-- Row 3 -->
+        <button class="btn digit" data-val="7">7</button>
+        <button class="btn digit" data-val="8">8</button>
+        <button class="btn digit" data-val="9">9</button>
+        <button class="btn operator" data-action="*">×</button>
+
+        <!-- Row 4 -->
+        <button class="btn digit" data-val="4">4</button>
+        <button class="btn digit" data-val="5">5</button>
+        <button class="btn digit" data-val="6">6</button>
+        <button class="btn operator" data-action="-">−</button>
+
+        <!-- Row 5 -->
+        <button class="btn digit" data-val="1">1</button>
+        <button class="btn digit" data-val="2">2</button>
+        <button class="btn digit" data-val="3">3</button>
+        <button class="btn operator" data-action="+">+</button>
+
+        <!-- Row 6 -->
+        <button class="btn digit zero" data-val="0">0</button>
+        <button class="btn digit" data-val=".">.</button>
+        <button class="btn equals" data-action="=">=</button>
+      </div>
+
+    </div>
+    <p class="hint">Keyboard supported · Press <kbd>Enter</kbd> for =, <kbd>Esc</kbd> to clear</p>
+  </div>
+
+  <script src="script.js"></script>
+</body>:root {
+  --bg: #0d0d0f;
+  --surface: #18181c;
+  --surface2: #222228;
+  --border: #2e2e38;
+  --text: #f0f0f5;
+  --text-dim: #6b6b80;
+  --accent: #00e5a0;
+  --accent-glow: rgba(0, 229, 160, 0.25);
+  --operator: #1a1a24;
+  --operator-text: #00e5a0;
+  --equals: #00e5a0;
+  --equals-text: #0d0d0f;
+  --mem: #1a1a24;
+  --mem-text: #7a7aaa;
+  --utility: #222230;
+  --utility-text: #c0c0d8;
+  --digit: #1e1e28;
+  --digit-text: #f0f0f5;
+  --sci: #141420;
+  --sci-text: #a0a0cc;
+  --display-bg: #0a0a0e;
+  --shadow: 0 32px 80px rgba(0,0,0,0.6);
+  --radius: 20px;
+  --btn-radius: 14px;
+  --font-display: 'Share Tech Mono', monospace;
+  --font-ui: 'Outfit', sans-serif;
+}
+
+body.light {
+  --bg: #e8e8f0;
+  --surface: #ffffff;
+  --surface2: #f2f2f8;
+  --border: #d0d0e0;
+  --text: #1a1a2e;
+  --text-dim: #9090b0;
+  --accent: #0077ff;
+  --accent-glow: rgba(0, 119, 255, 0.2);
+  --operator: #eeeef8;
+  --operator-text: #0077ff;
+  --equals: #0077ff;
+  --equals-text: #ffffff;
+  --mem: #f0f0fa;
+  --mem-text: #7070aa;
+  --utility: #e8e8f4;
+  --utility-text: #444466;
+  --digit: #f8f8ff;
+  --digit-text: #1a1a2e;
+  --sci: #eaeaf6;
+  --sci-text: #6060aa;
+  --display-bg: #f4f4fc;
+  --shadow: 0 32px 80px rgba(0,0,0,0.12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+button { cursor: pointer; border: none; outline: none; background: none; font-family: inherit; }
+
+body {
+  font-family: var(--font-ui);
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.3s;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(circle at 20% 20%, var(--accent-glow) 0%, transparent 50%),
+                    radial-gradient(circle at 80% 80%, rgba(120,80,255,0.08) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrapper {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.calculator {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+
+.calc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.calc-title {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 4px;
+  color: var(--text-dim);
+}
+
+.header-controls { display: flex; gap: 8px; }
+
+.mode-btn, .theme-btn {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface2);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  transition: all 0.2s;
+}
+.mode-btn:hover, .theme-btn:hover { color: var(--accent); border-color: var(--accent); }
+.mode-btn.active { color: var(--accent); border-color: var(--accent); background: var(--accent-glow); }
+.theme-btn { font-size: 14px; padding: 4px 8px; }
+
+.display-area {
+  background: var(--display-bg);
+  border-radius: 14px;
+  padding: 16px 18px 14px;
+  position: relative;
+  border: 1px solid var(--border);
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  transition: background 0.3s;
+}
+
+.mem-indicator {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+  letter-spacing: 1px;
+}
+.mem-indicator.visible { opacity: 1; }
+
+.expression {
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--text-dim);
+  min-height: 18px;
+  text-align: right;
+  word-break: break-all;
+  margin-bottom: 4px;
+  transition: color 0.3s;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-size: 42px;
+  color: var(--text);
+  line-height: 1;
+  text-align: right;
+  word-break: break-all;
+  transition: color 0.3s, font-size 0.1s;
+}
+.display.small { font-size: 28px; }
+.display.xsmall { font-size: 20px; }
+
+.sci-panel {
+  display: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.sci-panel.visible { display: grid; }
+
+.btn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.btn {
+  height: 58px;
+  border-radius: var(--btn-radius);
+  font-family: var(--font-ui);
+  font-size: 17px;
+  font-weight: 400;
+  transition: transform 0.08s, filter 0.08s, background 0.2s, color 0.2s;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+}
+.btn:active { transform: scale(0.93); filter: brightness(1.15); }
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.15s;
+  background: rgba(255,255,255,0.08);
+}
+.btn:hover::after { opacity: 1; }
+
+.btn.digit    { background: var(--digit);    color: var(--digit-text); }
+.btn.utility  { background: var(--utility);  color: var(--utility-text); font-size: 14px; font-weight: 600; }
+.btn.operator { background: var(--operator); color: var(--operator-text); font-size: 20px; }
+.btn.mem      { background: var(--mem);      color: var(--mem-text);      font-size: 12px; font-weight: 600; letter-spacing: 0.5px; height: 42px; }
+.btn.sci      { background: var(--sci);      color: var(--sci-text);      font-size: 13px; height: 42px; }
+
+.btn.equals {
+  background: var(--equals);
+  color: var(--equals-text);
+  font-size: 22px;
+  font-weight: 600;
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+.btn.equals:hover::after { background: rgba(255,255,255,0.15); }
+
+.btn.zero { grid-column: span 2; }
+
+.hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: 0.3px;
+}
+kbd {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-family: var(--font-display);
+  color: var(--text-dim);
+}
+
+@keyframes errorShake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+.display.error { color: #ff5f5f; animation: errorShake 0.3s ease; }
+
+</html>
